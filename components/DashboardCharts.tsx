@@ -11,8 +11,13 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  TooltipProps,
 } from "recharts";
+
+interface RechartTooltipProps {
+  active?: boolean;
+  payload?: Array<{ value: number }>;
+  label?: string;
+}
 import type { DayBucket, WeekBucket, DayCashBucket } from "@/lib/data-processing";
 
 interface DashboardChartsProps {
@@ -26,7 +31,7 @@ interface DashboardChartsProps {
 // Custom tooltips
 // ---------------------------------------------------------------------------
 
-function BookingsTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function BookingsTooltip({ active, payload, label }: RechartTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
     <div
@@ -45,7 +50,7 @@ function BookingsTooltip({ active, payload, label }: TooltipProps<number, string
   );
 }
 
-function CashTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function CashTooltip({ active, payload, label }: RechartTooltipProps) {
   if (!active || !payload?.length) return null;
   const amount = payload[0].value ?? 0;
   return (
@@ -71,7 +76,7 @@ function CashTooltip({ active, payload, label }: TooltipProps<number, string>) {
   );
 }
 
-function CashDayTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function CashDayTooltip({ active, payload, label }: RechartTooltipProps) {
   if (!active || !payload?.length) return null;
   const amount = payload[0].value ?? 0;
   return (
