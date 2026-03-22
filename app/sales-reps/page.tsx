@@ -38,12 +38,27 @@ function RoleBadge({ v }: { v: unknown }) {
   );
 }
 
+function fmtCurrency(v: unknown): React.ReactNode {
+  const num = typeof v === "number" ? v : parseFloat(String(v ?? "0"));
+  return (
+    <span style={{ color: "#E60000", fontWeight: 700 }}>
+      {(isNaN(num) ? 0 : num).toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}
+    </span>
+  );
+}
+
 const columns: Column[] = [
-  { key: "name", label: "Rep Name" },
-  { key: "email", label: "Email" },
-  { key: "role", label: "Role", render: (v) => <RoleBadge v={v} /> },
-  { key: "setPercent", label: "Set %", align: "right", render: fmtPercent },
-  { key: "closePercent", label: "Close %", align: "right", render: fmtPercent },
+  { key: "name",         label: "Rep Name" },
+  { key: "email",        label: "Email" },
+  { key: "role",         label: "Role",     render: (v) => <RoleBadge v={v} /> },
+  { key: "setPercent",   label: "Set %",    align: "right", render: fmtPercent },
+  { key: "closePercent", label: "Close %",  align: "right", render: fmtPercent },
+  { key: "totalEarned",  label: "Total Earned", align: "right", render: fmtCurrency },
 ];
 
 export default function SalesRepsPage() {
