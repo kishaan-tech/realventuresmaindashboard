@@ -126,7 +126,7 @@ export default function PerformancePage() {
         />
 
         <div className="mt-5">
-          <CommissionTable stats={repStats} loading={loadingData} />
+          <CommissionTable stats={repStats} transactions={transactions} bookings={bookings} loading={loadingData} />
         </div>
 
         <div className="h-8" />

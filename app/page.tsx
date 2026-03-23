@@ -154,8 +154,8 @@ export default function DashboardPage() {
 
         <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
           <div className="xl:col-span-2">
-            <CommissionTable stats={repStats} loading={loadingData} />
-          </div>
+              <CommissionTable stats={repStats} transactions={transactions} bookings={bookings} loading={loadingData} />
+            </div>
           <div className="xl:col-span-1">
             <LeadsFeed leads={leads} loading={loadingData} />
           </div>

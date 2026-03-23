@@ -91,15 +91,73 @@ function StatusBadge({ v }: { v: unknown }) {
   );
 }
 
+function PCFCell(_value: unknown, row: Record<string, unknown>): React.ReactNode {
+  const startTime  = row.startTime  as string | null;
+  const showedUp   = row.showedUp   as boolean;
+  const formLink   = row.formLink   as string | null;
+
+  if (!startTime) return <span style={{ color: "rgba(255,255,255,0.2)" }}>—</span>;
+
+  const callTime = parseISO(startTime);
+  const isPast   = isValid(callTime) && callTime < new Date();
+
+  if (!isPast) {
+    return (
+      <span
+        className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+        style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}
+      >
+        Pending
+      </span>
+    );
+  }
+
+  if (showedUp) {
+    return (
+      <span
+        className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+        style={{ background: "rgba(74,222,128,0.12)", color: "#4ade80" }}
+      >
+        ✓ Done
+      </span>
+    );
+  }
+
+  // Past + not filled
+  if (!formLink) {
+    return (
+      <span
+        className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+        style={{ background: "rgba(230,0,0,0.1)", color: "rgba(230,0,0,0.5)" }}
+      >
+        No Link
+      </span>
+    );
+  }
+
+  return (
+    <a
+      href={formLink}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="rounded-lg px-2.5 py-1 text-xs font-bold text-white transition-opacity hover:opacity-80"
+      style={{ background: "#E60000", boxShadow: "0 0 8px rgba(230,0,0,0.4)" }}
+    >
+      Fill PCF ↗
+    </a>
+  );
+}
+
 const columns: Column[] = [
-  { key: "leadName", label: "Lead Name" },
-  { key: "startTime", label: "Start Time", render: fmtDate },
-  { key: "status", label: "Status", render: (v) => <StatusBadge v={v} /> },
-  { key: "setBy", label: "Set By" },
-  { key: "closedBy", label: "Closer" },
-  { key: "showedUp", label: "Showed Up", align: "right", render: fmtBool },
-  { key: "closed", label: "Closed", align: "right", render: fmtBool },
+  { key: "leadName",      label: "Lead Name" },
+  { key: "startTime",     label: "Start Time",    render: fmtDate },
+  { key: "status",        label: "Status",         render: (v) => <StatusBadge v={v} /> },
+  { key: "setBy",         label: "Set By" },
+  { key: "closedBy",      label: "Closer" },
+  { key: "showedUp",      label: "Showed Up",      align: "right", render: fmtBool },
+  { key: "closed",        label: "Closed",         align: "right", render: fmtBool },
   { key: "cashCollected", label: "Cash Collected", align: "right", render: fmtCurrency },
+  { key: "formLink",      label: "PCF",            align: "right", render: PCFCell },
 ];
 
 export default function BookingsPage() {

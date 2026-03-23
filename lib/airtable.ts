@@ -31,6 +31,7 @@ export interface BookingRecord {
   showedUp: boolean;
   closed: boolean;
   cashCollected: number;
+  formLink: string | null;
 }
 
 export interface TransactionRecord {
@@ -42,6 +43,8 @@ export interface TransactionRecord {
   closedBy: string;
   setterCommission: number;
   closerCommission: number;
+  /** First linked Booking record ID — used to look up the lead name */
+  bookingId: string | null;
 }
 
 export interface SalesRepRecord {
@@ -53,8 +56,6 @@ export interface SalesRepRecord {
   setPercent: number;
   /** Closer commission rate as a decimal (e.g. 0.10 for 10%) */
   closePercent: number;
-  /** All-time total earned from Transactions (setter + closer commissions) */
-  totalEarned: number;
 }
 
 export interface LeadRecord {
@@ -108,6 +109,7 @@ export async function fetchBookings(): Promise<BookingRecord[]> {
       "Showed Up?",
       "Closed?",
       "Cash Collected",
+      "Form Link",
     ]),
     // Only need the display-name field from each lookup table
     fetchAllRecords("Leads",      ["Lead Name"]),
@@ -137,6 +139,7 @@ export async function fetchBookings(): Promise<BookingRecord[]> {
     showedUp:  Boolean(r.fields["Showed Up?"]),
     closed:    Boolean(r.fields["Closed?"]),
     cashCollected: (r.fields["Cash Collected"] as number) ?? 0,
+    formLink:  (r.fields["Form Link"] as string) ?? null,
   }));
 }
 
@@ -154,6 +157,7 @@ export async function fetchTransactions(): Promise<TransactionRecord[]> {
       "Closed By",
       "Setter Commission",
       "Closer Commission",
+      "Booking",
     ]),
     fetchAllRecords("Sales Reps", ["Rep Name"]),
   ]);
@@ -173,6 +177,9 @@ export async function fetchTransactions(): Promise<TransactionRecord[]> {
     closedBy:         resolveLinked(r.fields["Closed By"], repNameById),
     setterCommission: (r.fields["Setter Commission"] as number) ?? 0,
     closerCommission: (r.fields["Closer Commission"] as number) ?? 0,
+    bookingId: Array.isArray(r.fields["Booking"])
+      ? ((r.fields["Booking"] as string[])[0] ?? null)
+      : null,
   }));
 }
 
@@ -187,50 +194,21 @@ function normalizePercent(raw: unknown): number {
 }
 
 export async function fetchSalesReps(): Promise<SalesRepRecord[]> {
-  // Fetch reps and raw transactions in parallel.
-  // Transactions are fetched without name-resolution so we can match
-  // against the raw rep record IDs in the linked-field arrays.
-  const [repRecords, txRecords] = await Promise.all([
-    fetchAllRecords("Sales Reps", ["Rep Name", "Email", "Role", "Set %", "Close %"]),
-    fetchAllRecords("Transactions", [
-      "Set By",
-      "Closed By",
-      "Setter Commission",
-      "Closer Commission",
-    ]),
+  const records = await fetchAllRecords("Sales Reps", [
+    "Rep Name",
+    "Email",
+    "Role",
+    "Set %",
+    "Close %",
   ]);
 
-  // Build per-rep earnings maps keyed by Airtable record ID.
-  // Linked fields come back as string[] of record IDs.
-  const setterEarnings = new Map<string, number>();
-  const closerEarnings = new Map<string, number>();
-
-  for (const tx of txRecords) {
-    const setBy    = tx.fields["Set By"]    as string[] | undefined;
-    const closedBy = tx.fields["Closed By"] as string[] | undefined;
-    const setterComm = (tx.fields["Setter Commission"] as number) ?? 0;
-    const closerComm = (tx.fields["Closer Commission"] as number) ?? 0;
-
-    if (Array.isArray(setBy)) {
-      for (const repId of setBy) {
-        setterEarnings.set(repId, (setterEarnings.get(repId) ?? 0) + setterComm);
-      }
-    }
-    if (Array.isArray(closedBy)) {
-      for (const repId of closedBy) {
-        closerEarnings.set(repId, (closerEarnings.get(repId) ?? 0) + closerComm);
-      }
-    }
-  }
-
-  return repRecords.map((r: Record<FieldSet>) => ({
+  return records.map((r: Record<FieldSet>) => ({
     id:           r.id,
     name:         (r.fields["Rep Name"] as string) ?? "",
     email:        (r.fields["Email"] as string) ?? "",
     role:         (r.fields["Role"] as string) ?? "",
     setPercent:   normalizePercent(r.fields["Set %"]),
     closePercent: normalizePercent(r.fields["Close %"]),
-    totalEarned:  (setterEarnings.get(r.id) ?? 0) + (closerEarnings.get(r.id) ?? 0),
   }));
 }
 

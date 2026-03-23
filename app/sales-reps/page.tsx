@@ -1,20 +1,54 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  subDays,
+  parseISO,
+  isWithinInterval,
+  startOfDay,
+  endOfDay,
+  isValid,
+} from "date-fns";
 import PageShell from "@/components/PageShell";
 import TopBar from "@/components/TopBar";
 import DataTable, { Column } from "@/components/DataTable";
 import { DateRange } from "@/components/DateRangePicker";
-import type { SalesRepRecord } from "@/lib/airtable";
-import { subDays } from "date-fns";
+import type { SalesRepRecord, TransactionRecord } from "@/lib/airtable";
 
 const REFRESH_INTERVAL_MS = 60_000;
+
+function inRange(dateStr: string | null | undefined, range: DateRange): boolean {
+  if (!dateStr) return false;
+  try {
+    const d = parseISO(dateStr);
+    return (
+      isValid(d) &&
+      isWithinInterval(d, { start: startOfDay(range.start), end: endOfDay(range.end) })
+    );
+  } catch {
+    return false;
+  }
+}
 
 function fmtPercent(v: unknown): React.ReactNode {
   if (v == null) return <span style={{ color: "rgba(255,255,255,0.2)" }}>—</span>;
   const num = typeof v === "number" ? v : parseFloat(String(v));
   if (isNaN(num)) return <span style={{ color: "rgba(255,255,255,0.2)" }}>—</span>;
   return `${(num * 100).toFixed(0)}%`;
+}
+
+function fmtCurrency(v: unknown): React.ReactNode {
+  const num = typeof v === "number" ? v : parseFloat(String(v ?? "0"));
+  return (
+    <span style={{ color: "#E60000", fontWeight: 700 }}>
+      {(isNaN(num) ? 0 : num).toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}
+    </span>
+  );
 }
 
 function RoleBadge({ v }: { v: unknown }) {
@@ -38,36 +72,22 @@ function RoleBadge({ v }: { v: unknown }) {
   );
 }
 
-function fmtCurrency(v: unknown): React.ReactNode {
-  const num = typeof v === "number" ? v : parseFloat(String(v ?? "0"));
-  return (
-    <span style={{ color: "#E60000", fontWeight: 700 }}>
-      {(isNaN(num) ? 0 : num).toLocaleString("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}
-    </span>
-  );
-}
-
 const columns: Column[] = [
   { key: "name",         label: "Rep Name" },
   { key: "email",        label: "Email" },
-  { key: "role",         label: "Role",     render: (v) => <RoleBadge v={v} /> },
-  { key: "setPercent",   label: "Set %",    align: "right", render: fmtPercent },
-  { key: "closePercent", label: "Close %",  align: "right", render: fmtPercent },
+  { key: "role",         label: "Role",        render: (v) => <RoleBadge v={v} /> },
+  { key: "setPercent",   label: "Set %",        align: "right", render: fmtPercent },
+  { key: "closePercent", label: "Close %",      align: "right", render: fmtPercent },
   { key: "totalEarned",  label: "Total Earned", align: "right", render: fmtCurrency },
 ];
 
 export default function SalesRepsPage() {
-  // Date range is shown in the TopBar for UI consistency, but Sales Reps aren't date-filtered
   const [dateRange, setDateRange] = useState<DateRange>({
     start: subDays(new Date(), 29),
     end: new Date(),
   });
-  const [records, setRecords] = useState<SalesRepRecord[]>([]);
+  const [reps, setReps] = useState<SalesRepRecord[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -78,9 +98,14 @@ export default function SalesRepsPage() {
     else setLoadingData(true);
     setFetchError(null);
     try {
-      const res = await fetch("/api/sales-reps");
-      if (!res.ok) throw new Error("Failed to load sales reps.");
-      setRecords(await res.json());
+      const [repsRes, txRes] = await Promise.all([
+        fetch("/api/sales-reps"),
+        fetch("/api/transactions"),
+      ]);
+      if (!repsRes.ok || !txRes.ok) throw new Error("Failed to load data.");
+      const [repsData, txData] = await Promise.all([repsRes.json(), txRes.json()]);
+      setReps(repsData);
+      setTransactions(txData);
       setLastUpdated(new Date());
     } catch (err) {
       setFetchError(err instanceof Error ? err.message : "Unknown error");
@@ -98,6 +123,20 @@ export default function SalesRepsPage() {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [loadData]);
 
+  // Recompute whenever reps, transactions, or dateRange changes
+  const tableData = useMemo(() => {
+    const filteredTx = transactions.filter((t) => inRange(t.date, dateRange));
+    return reps.map((rep) => {
+      const totalEarned = filteredTx.reduce((sum, t) => {
+        let earned = 0;
+        if (t.setBy === rep.name)    earned += t.setterCommission;
+        if (t.closedBy === rep.name) earned += t.closerCommission;
+        return sum + earned;
+      }, 0);
+      return { ...rep, totalEarned };
+    });
+  }, [reps, transactions, dateRange]);
+
   return (
     <PageShell>
       <TopBar
@@ -113,7 +152,9 @@ export default function SalesRepsPage() {
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-white tracking-tight">Sales Reps</h1>
           <p className="mt-1 text-sm font-medium" style={{ color: "rgba(255,255,255,0.45)" }}>
-            {loadingData ? "Loading…" : `${records.length} rep${records.length !== 1 ? "s" : ""} on the team`}
+            {loadingData
+              ? "Loading…"
+              : `${reps.length} rep${reps.length !== 1 ? "s" : ""} · earnings filtered by date range`}
           </p>
         </div>
 
@@ -143,12 +184,12 @@ export default function SalesRepsPage() {
           >
             <h2 className="text-sm font-bold text-white tracking-tight">All Sales Reps</h2>
             <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>
-              Full team roster from Airtable
+              Total Earned reflects commissions from transactions in the selected date range
             </p>
           </div>
           <DataTable
             columns={columns}
-            data={records as unknown as Record<string, unknown>[]}
+            data={tableData as unknown as Record<string, unknown>[]}
             loading={loadingData}
             emptyMessage="No sales reps found"
           />
