@@ -9,7 +9,7 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "Client Dashboard",
+  title: "Real Ventures Dashboard",
   description: "Airtable-powered analytics and reporting dashboard",
 };
 

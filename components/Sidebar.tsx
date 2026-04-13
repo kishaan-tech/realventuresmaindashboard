@@ -98,14 +98,15 @@ export default function Sidebar() {
       >
         <div className="relative h-11 w-11 flex-shrink-0">
           <Image
-            src="/brand-academy-logo-v2.png"
-            alt="Brand Academy Logo"
+            src="/real-ventures-logo.png"
+            alt="Real Ventures Logo"
             fill
+            sizes="44px"
             className="object-contain mix-blend-screen drop-shadow-[0_0_10px_rgba(245,194,66,0.22)]"
           />
         </div>
         <div className="leading-tight min-w-0">
-          <p className="text-sm font-bold tracking-wide text-white leading-tight">BRAND ACADEMY</p>
+          <p className="text-sm font-bold tracking-wide text-white leading-tight">REAL VENTURES</p>
           <p className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.45)" }}>
             Dashboard
           </p>
