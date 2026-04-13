@@ -96,12 +96,12 @@ function TableRow({
   idx: number;
 }) {
   const [hovered, setHovered] = React.useState(false);
-  const baseColor = idx % 2 === 1 ? "#161616" : "#1a1a1a";
+  const baseColor = idx % 2 === 1 ? "#151515" : "#131313";
 
   return (
     <tr
       style={{
-        backgroundColor: hovered ? "rgba(230,0,0,0.06)" : baseColor,
+        backgroundColor: hovered ? "rgba(255,255,255,0.03)" : baseColor,
         borderBottom: "1px solid rgba(255,255,255,0.04)",
         transition: "background-color 0.15s",
       }}

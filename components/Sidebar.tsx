@@ -29,34 +29,28 @@ function NavLink({
   isActive,
   badge,
 }: NavItem & { isActive: boolean }) {
+  const activeStyle: React.CSSProperties = {
+    background: "color-mix(in srgb, var(--accent-active) 14%, transparent)",
+    color: "var(--text)",
+    boxShadow: "inset 3px 0 0 var(--accent-active)",
+  };
+  const inactiveStyle: React.CSSProperties = { color: "rgba(255,255,255,0.55)" };
+
   return (
     <Link
       href={href}
-      className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-all"
-      style={
-        isActive
-          ? { background: "rgba(230,0,0,0.12)", color: "#E60000", boxShadow: "inset 3px 0 0 #E60000" }
-          : { color: "rgba(255,255,255,0.5)" }
-      }
-      onMouseEnter={(e) => {
-        if (!isActive) {
-          (e.currentTarget as HTMLAnchorElement).style.background = "rgba(255,255,255,0.04)";
-          (e.currentTarget as HTMLAnchorElement).style.color = "#ffffff";
-        }
-      }}
-      onMouseLeave={(e) => {
-        if (!isActive) {
-          (e.currentTarget as HTMLAnchorElement).style.background = "";
-          (e.currentTarget as HTMLAnchorElement).style.color = "rgba(255,255,255,0.5)";
-        }
-      }}
+      className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-all hover:bg-white/[0.04] hover:text-white"
+      style={isActive ? activeStyle : inactiveStyle}
     >
-      <Icon className="h-4 w-4 flex-shrink-0" style={{ color: isActive ? "#E60000" : undefined }} />
+      <Icon
+        className="h-4 w-4 flex-shrink-0"
+        style={{ color: isActive ? "var(--accent-active)" : "rgba(255,255,255,0.55)" }}
+      />
       <span className="flex-1 truncate">{label}</span>
       {badge != null && badge > 0 && (
         <span
           className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
-          style={{ background: "#E60000", boxShadow: "0 0 8px rgba(230,0,0,0.5)" }}
+          style={{ background: "var(--danger)", boxShadow: "0 0 10px color-mix(in srgb, var(--danger) 45%, transparent)" }}
         >
           {badge > 99 ? "99+" : badge}
         </span>
@@ -94,25 +88,25 @@ export default function Sidebar() {
 
   return (
     <aside
-      className="flex h-screen w-64 flex-shrink-0 flex-col bg-[#121212]"
-      style={{ borderRight: "1px solid rgba(255,255,255,0.06)" }}
+      className="flex h-screen w-64 flex-shrink-0 flex-col"
+      style={{ background: "var(--sidebar-bg)", borderRight: "1px solid var(--border)" }}
     >
       {/* Brand */}
       <div
         className="flex items-center gap-3 px-5 py-4"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+        style={{ borderBottom: "1px solid var(--border)" }}
       >
         <div className="relative h-11 w-11 flex-shrink-0">
           <Image
             src="/brand-academy-logo-v2.png"
             alt="Brand Academy Logo"
             fill
-            className="object-contain mix-blend-screen drop-shadow-[0_0_8px_rgba(230,0,0,0.4)]"
+            className="object-contain mix-blend-screen drop-shadow-[0_0_10px_rgba(245,194,66,0.22)]"
           />
         </div>
         <div className="leading-tight min-w-0">
           <p className="text-sm font-bold tracking-wide text-white leading-tight">BRAND ACADEMY</p>
-          <p className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.4)" }}>
+          <p className="text-[11px] font-medium" style={{ color: "rgba(255,255,255,0.45)" }}>
             Dashboard
           </p>
         </div>
@@ -139,35 +133,34 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="px-3 py-4" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+      <div className="px-3 py-4" style={{ borderTop: "1px solid var(--border)" }}>
         <Link
           href="/settings"
-          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all"
+          className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all hover:bg-white/[0.04] hover:text-white"
           style={
             isActive("/settings")
-              ? { background: "rgba(230,0,0,0.12)", color: "#E60000", boxShadow: "inset 3px 0 0 #E60000" }
-              : { color: "rgba(255,255,255,0.5)" }
+              ? {
+                  background: "color-mix(in srgb, var(--accent-active) 14%, transparent)",
+                  color: "var(--text)",
+                  boxShadow: "inset 3px 0 0 var(--accent-active)",
+                }
+              : { color: "rgba(255,255,255,0.55)" }
           }
-          onMouseEnter={(e) => {
-            if (!isActive("/settings")) {
-              (e.currentTarget as HTMLAnchorElement).style.background = "rgba(255,255,255,0.04)";
-              (e.currentTarget as HTMLAnchorElement).style.color = "#ffffff";
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (!isActive("/settings")) {
-              (e.currentTarget as HTMLAnchorElement).style.background = "";
-              (e.currentTarget as HTMLAnchorElement).style.color = "rgba(255,255,255,0.5)";
-            }
-          }}
         >
-          <Settings className="h-4 w-4" style={{ color: isActive("/settings") ? "#E60000" : undefined }} />
+          <Settings
+            className="h-4 w-4"
+            style={{ color: isActive("/settings") ? "var(--accent-active)" : "rgba(255,255,255,0.55)" }}
+          />
           Settings
         </Link>
         <div className="mt-2 flex items-center gap-3 rounded-lg px-3 py-2">
           <div
             className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white"
-            style={{ background: "rgba(230,0,0,0.3)", border: "1px solid rgba(230,0,0,0.5)" }}
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.09)",
+              color: "rgba(255,255,255,0.9)",
+            }}
           >
             A
           </div>

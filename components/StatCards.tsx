@@ -6,6 +6,8 @@ interface StatCardsProps {
   loading?: boolean;
 }
 
+type MetricAccent = "revenue" | "bookings" | "show" | "close" | "efficiency";
+
 interface CardConfig {
   label: string;
   key: keyof DashboardMetrics;
@@ -14,6 +16,7 @@ interface CardConfig {
   denominatorKey?: keyof DashboardMetrics;
   secondaryKey?: keyof DashboardMetrics;
   secondaryLabel?: (v: number) => string;
+  accent: MetricAccent;
 }
 
 const CARDS: CardConfig[] = [
@@ -25,6 +28,7 @@ const CARDS: CardConfig[] = [
       v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }),
     secondaryKey: "totalCloses",
     secondaryLabel: (v) => `from ${v} closed deal${v !== 1 ? "s" : ""}`,
+    accent: "revenue",
   },
   {
     label: "Total Bookings",
@@ -33,6 +37,7 @@ const CARDS: CardConfig[] = [
     format: (v) => v.toLocaleString(),
     secondaryKey: "totalShows",
     secondaryLabel: (v) => `${v} showed up`,
+    accent: "bookings",
   },
   {
     label: "Show Rate",
@@ -42,6 +47,7 @@ const CARDS: CardConfig[] = [
     denominatorKey: "totalBookings",
     secondaryKey: "totalShows",
     secondaryLabel: (v) => `${v} total shows`,
+    accent: "show",
   },
   {
     label: "Close Rate",
@@ -51,6 +57,7 @@ const CARDS: CardConfig[] = [
     denominatorKey: "totalShows",
     secondaryKey: "totalCloses",
     secondaryLabel: (v) => `${v} total closes`,
+    accent: "close",
   },
   {
     label: "Cash per Booked Call",
@@ -61,25 +68,19 @@ const CARDS: CardConfig[] = [
     denominatorKey: "totalBookings",
     secondaryKey: "totalBookings",
     secondaryLabel: (v) => `across ${v} booked call${v !== 1 ? "s" : ""}`,
+    accent: "efficiency",
   },
 ];
 
 function getRateStyle(value: number): { badge: string; label: string } {
   if (value >= 75) return { badge: "bg-[rgba(16,185,129,0.15)] text-emerald-400", label: "Strong" };
-  if (value >= 50) return { badge: "bg-[rgba(245,158,11,0.15)] text-amber-400", label: "Average" };
-  return { badge: "bg-[rgba(230,0,0,0.2)] text-[#E60000]", label: "Low" };
+  if (value >= 50) return { badge: "bg-[rgba(245,194,66,0.14)] text-amber-300", label: "Average" };
+  return { badge: "bg-[rgba(255,138,31,0.14)] text-orange-300", label: "Low" };
 }
 
 function SkeletonCard() {
   return (
-    <div
-      className="rounded-xl p-6"
-      style={{
-        background: "#1a1a1a",
-        border: "1px solid rgba(255,255,255,0.08)",
-        borderLeft: "4px solid rgba(230,0,0,0.3)",
-      }}
-    >
+    <div className="metric-card ui-panel-hover rounded-[14px] p-6" data-accent="efficiency">
       <div className="flex items-start justify-between">
         <div className="h-10 w-10 animate-pulse rounded-lg" style={{ background: "rgba(255,255,255,0.07)" }} />
         <div className="h-4 w-16 animate-pulse rounded" style={{ background: "rgba(255,255,255,0.07)" }} />
@@ -101,7 +102,7 @@ export default function StatCards({ metrics, loading = false }: StatCardsProps) 
 
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-      {CARDS.map(({ label, key, icon: Icon, format, denominatorKey, secondaryKey, secondaryLabel }) => {
+      {CARDS.map(({ label, key, icon: Icon, format, denominatorKey, secondaryKey, secondaryLabel, accent }) => {
         const value = metrics[key];
         const secondaryValue = secondaryKey ? metrics[secondaryKey] : null;
         const isRate = key === "showRate" || key === "closeRate";
@@ -111,29 +112,15 @@ export default function StatCards({ metrics, loading = false }: StatCardsProps) 
         return (
           <div
             key={label}
-            className="group relative rounded-xl p-6 transition-all"
-            style={{
-              background: "#1a1a1a",
-              border: "1px solid rgba(255,255,255,0.08)",
-              borderLeft: "4px solid #E60000",
-              boxShadow: "0 0 20px rgba(230,0,0,0.1)",
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLDivElement).style.boxShadow =
-                "0 0 30px rgba(230,0,0,0.2)";
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLDivElement).style.boxShadow =
-                "0 0 20px rgba(230,0,0,0.1)";
-            }}
+            className="metric-card ui-panel-hover p-6"
+            data-accent={accent}
           >
             <div className="flex items-start justify-between">
               {/* Icon badge */}
               <div
-                className="flex h-10 w-10 items-center justify-center rounded-lg"
-                style={{ background: "rgba(230,0,0,0.12)" }}
+                className="metric-icon flex h-10 w-10 items-center justify-center rounded-lg"
               >
-                <Icon className="h-5 w-5 text-[#E60000]" />
+                <Icon className="h-5 w-5" style={{ color: "var(--accent)" }} />
               </div>
 
               {/* Quality badge for rate cards */}
@@ -145,18 +132,20 @@ export default function StatCards({ metrics, loading = false }: StatCardsProps) 
             </div>
 
             {/* Metric value */}
-            <p className="mt-4 text-3xl font-extrabold tracking-tight text-[#E60000]">
+            <p className="metric-value mt-4 text-3xl font-extrabold tracking-tight">
               {noData ? "—" : format(value)}
             </p>
 
             {/* Label */}
-            <p className="mt-1 text-sm font-semibold text-white/60">{label}</p>
+            <p className="mt-1 text-sm font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>
+              {label}
+            </p>
 
             {/* Secondary stat */}
             {secondaryValue !== null && secondaryLabel && (
               <p
                 className="mt-3 border-t pt-3 text-xs font-medium"
-                style={{ borderColor: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}
+                style={{ borderColor: "var(--border)", color: "rgba(255,255,255,0.42)" }}
               >
                 {noData ? "No data in this period" : secondaryLabel(secondaryValue)}
               </p>

@@ -78,19 +78,19 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold text-white transition-all focus:outline-none"
         style={{
-          background: "#1a1a1a",
-          border: "1px solid rgba(255,255,255,0.1)",
-          boxShadow: open ? "0 0 0 2px rgba(230,0,0,0.4)" : undefined,
+          background: "var(--panel-bg)",
+          border: "1px solid rgba(255,255,255,0.10)",
+          boxShadow: open ? "0 0 0 2px color-mix(in srgb, var(--accent-active) 40%, transparent)" : undefined,
         }}
         onMouseEnter={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(230,0,0,0.4)";
+          (e.currentTarget as HTMLButtonElement).style.borderColor = "color-mix(in srgb, var(--accent-active) 45%, rgba(255,255,255,0.10))";
         }}
         onMouseLeave={(e) => {
           if (!open)
             (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.1)";
         }}
       >
-        <CalendarDays className="h-4 w-4 text-[#E60000]" />
+        <CalendarDays className="h-4 w-4" style={{ color: "var(--accent-active)" }} />
         <span>{displayLabel}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform`}
@@ -103,9 +103,9 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
         <div
           className="absolute right-0 z-50 mt-2 w-[340px] rounded-xl"
           style={{
-            background: "#1a1a1a",
-            border: "1px solid rgba(255,255,255,0.1)",
-            boxShadow: "0 20px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(230,0,0,0.1)",
+            background: "var(--panel-bg)",
+            border: "1px solid rgba(255,255,255,0.10)",
+            boxShadow: "0 20px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06)",
           }}
         >
           {/* Presets */}
@@ -122,8 +122,8 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
                   className="rounded-md px-2.5 py-1 text-xs font-semibold transition-all"
                   style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)" }}
                   onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.background = "rgba(230,0,0,0.15)";
-                    (e.currentTarget as HTMLButtonElement).style.color = "#E60000";
+                    (e.currentTarget as HTMLButtonElement).style.background = "color-mix(in srgb, var(--accent-active) 18%, transparent)";
+                    (e.currentTarget as HTMLButtonElement).style.color = "var(--accent-active)";
                   }}
                   onMouseLeave={(e) => {
                     (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.06)";
@@ -190,8 +190,12 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
             </button>
             <button
               onClick={applyDraft}
-              className="rounded-[10px] px-4 py-1.5 text-xs font-bold text-white transition-all hover:opacity-90 focus:outline-none"
-              style={{ background: "#E60000", boxShadow: "0 0 12px rgba(230,0,0,0.4)" }}
+              className="rounded-[10px] px-4 py-1.5 text-xs font-extrabold transition-all hover:opacity-95 focus:outline-none"
+              style={{
+                background: "var(--accent-active)",
+                color: "#0b0b0b",
+                boxShadow: "0 0 16px color-mix(in srgb, var(--accent-active) 28%, transparent)",
+              }}
             >
               Apply range
             </button>

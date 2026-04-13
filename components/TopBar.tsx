@@ -33,8 +33,8 @@ export default function TopBar({
     <header
       className="flex flex-shrink-0 items-center justify-between px-8 py-4"
       style={{
-        background: "#1a1a1a",
-        borderBottom: "1px solid rgba(255,255,255,0.07)",
+        background: "var(--topbar-bg)",
+        borderBottom: "1px solid var(--border)",
       }}
     >
       <div className="flex items-center gap-3">
@@ -50,6 +50,7 @@ export default function TopBar({
             style={{
               background: "rgba(255,255,255,0.05)",
               border: "1px solid rgba(255,255,255,0.08)",
+              boxShadow: "0 0 0 0 transparent",
             }}
           />
         </div>
@@ -62,7 +63,7 @@ export default function TopBar({
               className="flex items-center gap-1.5 text-xs font-semibold"
               style={{ color: "rgba(255,255,255,0.4)" }}
             >
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-[#E60000]" />
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" style={{ color: "var(--accent-active)" }} />
               Refreshing…
             </span>
           ) : lastUpdated ? (
@@ -96,7 +97,7 @@ export default function TopBar({
           }}
         >
           <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#E60000]" />
+          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full" style={{ background: "var(--accent-active)" }} />
         </button>
 
         <DateRangePicker value={dateRange} onChange={onDateRangeChange} />

@@ -31,19 +31,22 @@ interface DashboardChartsProps {
 // Custom tooltips
 // ---------------------------------------------------------------------------
 
+const BOOKINGS_ACCENT = "var(--accent-bookings)";
+const CASH_ACCENT = "var(--accent-revenue)";
+
 function BookingsTooltip({ active, payload, label }: RechartTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
     <div
       className="rounded-lg px-3 py-2"
       style={{
-        background: "#121212",
-        border: "1px solid rgba(230,0,0,0.3)",
-        boxShadow: "0 0 16px rgba(230,0,0,0.15)",
+        background: "var(--panel-bg)",
+        border: `1px solid color-mix(in srgb, ${BOOKINGS_ACCENT} 22%, transparent)`,
+        boxShadow: `0 0 18px color-mix(in srgb, ${BOOKINGS_ACCENT} 18%, transparent)`,
       }}
     >
       <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.5)" }}>{label}</p>
-      <p className="mt-0.5 text-sm font-bold text-[#E60000]">
+      <p className="mt-0.5 text-sm font-bold" style={{ color: BOOKINGS_ACCENT }}>
         {payload[0].value} booking{payload[0].value !== 1 ? "s" : ""}
       </p>
     </div>
@@ -57,15 +60,15 @@ function CashTooltip({ active, payload, label }: RechartTooltipProps) {
     <div
       className="rounded-lg px-3 py-2"
       style={{
-        background: "#121212",
-        border: "1px solid rgba(230,0,0,0.3)",
-        boxShadow: "0 0 16px rgba(230,0,0,0.15)",
+        background: "var(--panel-bg)",
+        border: `1px solid color-mix(in srgb, ${CASH_ACCENT} 22%, transparent)`,
+        boxShadow: `0 0 18px color-mix(in srgb, ${CASH_ACCENT} 18%, transparent)`,
       }}
     >
       <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.5)" }}>
         Week of {label}
       </p>
-      <p className="mt-0.5 text-sm font-bold text-[#E60000]">
+      <p className="mt-0.5 text-sm font-bold" style={{ color: CASH_ACCENT }}>
         {amount.toLocaleString("en-US", {
           style: "currency",
           currency: "USD",
@@ -83,13 +86,13 @@ function CashDayTooltip({ active, payload, label }: RechartTooltipProps) {
     <div
       className="rounded-lg px-3 py-2"
       style={{
-        background: "#121212",
-        border: "1px solid rgba(230,0,0,0.3)",
-        boxShadow: "0 0 16px rgba(230,0,0,0.15)",
+        background: "var(--panel-bg)",
+        border: `1px solid color-mix(in srgb, ${CASH_ACCENT} 22%, transparent)`,
+        boxShadow: `0 0 18px color-mix(in srgb, ${CASH_ACCENT} 18%, transparent)`,
       }}
     >
       <p className="text-xs font-semibold" style={{ color: "rgba(255,255,255,0.5)" }}>{label}</p>
-      <p className="mt-0.5 text-sm font-bold text-[#E60000]">
+      <p className="mt-0.5 text-sm font-bold" style={{ color: CASH_ACCENT }}>
         {amount.toLocaleString("en-US", {
           style: "currency",
           currency: "USD",
@@ -113,7 +116,7 @@ function ChartSkeleton() {
           className="flex-1 animate-pulse rounded-sm"
           style={{
             height: `${30 + Math.sin(i) * 20 + 20}%`,
-            background: "rgba(230,0,0,0.08)",
+            background: "rgba(255,255,255,0.05)",
           }}
         />
       ))}
@@ -138,21 +141,19 @@ function ChartCard({
   subtitle,
   badge,
   badgeColor,
+  badgeText,
   children,
 }: {
   title: string;
   subtitle: string;
   badge: string;
   badgeColor: string;
+  badgeText: string;
   children: React.ReactNode;
 }) {
   return (
     <div
-      className="rounded-xl p-6"
-      style={{
-        background: "#1a1a1a",
-        border: "1px solid rgba(255,255,255,0.08)",
-      }}
+      className="ui-panel ui-panel-hover rounded-2xl p-6"
     >
       <div className="mb-5 flex items-start justify-between">
         <div>
@@ -163,7 +164,7 @@ function ChartCard({
         </div>
         <span
           className="rounded-full px-2.5 py-0.5 text-xs font-bold"
-          style={{ background: badgeColor, color: "#E60000" }}
+          style={{ background: badgeColor, color: badgeText }}
         >
           {badge}
         </span>
@@ -194,7 +195,8 @@ export default function DashboardCharts({
         title="Bookings per Day"
         subtitle="Total appointments scheduled"
         badge="Daily"
-        badgeColor="rgba(230,0,0,0.12)"
+        badgeColor="color-mix(in srgb, var(--accent-bookings) 14%, transparent)"
+        badgeText="var(--accent-bookings)"
       >
         <div className="h-56">
           {loading || !mounted ? (
@@ -212,8 +214,8 @@ export default function DashboardCharts({
               >
                 <defs>
                   <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#E60000" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#900000" stopOpacity={0.8} />
+                    <stop offset="0%" stopColor="var(--accent-bookings)" stopOpacity={1} />
+                    <stop offset="100%" stopColor="color-mix(in srgb, var(--accent-bookings) 55%, #000)" stopOpacity={0.75} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -225,7 +227,7 @@ export default function DashboardCharts({
                   interval={tickInterval(bookingsPerDay.length)}
                 />
                 <YAxis tick={tickStyle} tickLine={false} axisLine={false} allowDecimals={false} />
-                <Tooltip content={<BookingsTooltip />} cursor={{ fill: "rgba(230,0,0,0.05)" }} />
+                <Tooltip content={<BookingsTooltip />} cursor={{ fill: "rgba(47,107,255,0.06)" }} />
                 <Bar dataKey="count" fill="url(#barGrad)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -238,7 +240,8 @@ export default function DashboardCharts({
         title="Cash Collected per Week"
         subtitle="Total revenue by week (Mon–Sun)"
         badge="Weekly"
-        badgeColor="rgba(230,0,0,0.12)"
+        badgeColor="color-mix(in srgb, var(--accent-revenue) 14%, transparent)"
+        badgeText="var(--accent-revenue)"
       >
         <div className="h-56">
           {loading || !mounted ? (
@@ -255,8 +258,8 @@ export default function DashboardCharts({
               >
                 <defs>
                   <linearGradient id="lineAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#E60000" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#E60000" stopOpacity={0} />
+                    <stop offset="0%" stopColor="var(--accent-revenue)" stopOpacity={0.18} />
+                    <stop offset="100%" stopColor="var(--accent-revenue)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -279,15 +282,15 @@ export default function DashboardCharts({
                 <Line
                   type="monotone"
                   dataKey="amount"
-                  stroke="#E60000"
+                  stroke="var(--accent-revenue)"
                   strokeWidth={2.5}
-                  dot={{ r: 3, fill: "#E60000", strokeWidth: 0 }}
+                  dot={{ r: 3, fill: "var(--accent-revenue)", strokeWidth: 0 }}
                   activeDot={{
                     r: 5,
-                    fill: "#E60000",
-                    stroke: "#121212",
+                    fill: "var(--accent-revenue)",
+                    stroke: "#0b0b0b",
                     strokeWidth: 2,
-                    style: { filter: "drop-shadow(0 0 6px #E60000)" },
+                    style: { filter: "drop-shadow(0 0 7px color-mix(in srgb, var(--accent-revenue) 75%, transparent))" },
                   }}
                 />
               </LineChart>
@@ -302,7 +305,8 @@ export default function DashboardCharts({
         title="Cash Collected per Day"
         subtitle="Daily revenue breakdown across the selected period"
         badge="Daily"
-        badgeColor="rgba(230,0,0,0.12)"
+        badgeColor="color-mix(in srgb, var(--accent-revenue) 14%, transparent)"
+        badgeText="var(--accent-revenue)"
       >
         <div className="h-56">
           {loading || !mounted ? (
@@ -320,8 +324,8 @@ export default function DashboardCharts({
               >
                 <defs>
                   <linearGradient id="cashDayGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#E60000" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#900000" stopOpacity={0.8} />
+                    <stop offset="0%" stopColor="var(--accent-revenue)" stopOpacity={1} />
+                    <stop offset="100%" stopColor="color-mix(in srgb, var(--accent-revenue) 55%, #000)" stopOpacity={0.75} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
@@ -340,7 +344,7 @@ export default function DashboardCharts({
                     v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`
                   }
                 />
-                <Tooltip content={<CashDayTooltip />} cursor={{ fill: "rgba(230,0,0,0.05)" }} />
+                <Tooltip content={<CashDayTooltip />} cursor={{ fill: "rgba(0,230,138,0.06)" }} />
                 <Bar dataKey="amount" fill="url(#cashDayGrad)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>

@@ -20,7 +20,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${montserrat.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#121212] text-white">
+      <body className="min-h-full flex flex-col bg-app-bg text-text">
         {children}
       </body>
     </html>
