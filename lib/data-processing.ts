@@ -10,7 +10,13 @@ import {
   eachWeekOfInterval,
   addDays,
 } from "date-fns";
-import type { BookingRecord, TransactionRecord, SalesRepRecord } from "./airtable";
+import type {
+  BookingRecord,
+  TransactionRecord,
+  SalesRepRecord,
+  LeadRecord,
+} from "./airtable";
+import { LOW_TICKET_MAX_AMOUNT } from "./metrics-config";
 
 export interface DateRange {
   start: Date;
@@ -63,6 +69,47 @@ function safePercent(numerator: number, denominator: number): number {
   return Math.round((numerator / denominator) * 10000) / 100;
 }
 
+function closedBookingIds(transactions: TransactionRecord[]): Set<string> {
+  const ids = new Set<string>();
+  for (const t of transactions) {
+    if (t.amount > 0 && t.bookingId) ids.add(t.bookingId);
+  }
+  return ids;
+}
+
+function isBookingClosed(
+  booking: BookingRecord,
+  closedIds: Set<string>
+): boolean {
+  return booking.closed || closedIds.has(booking.id) || booking.cashCollected > 0;
+}
+
+function isLowTicketAmount(amount: number): boolean {
+  return amount > 0 && amount <= LOW_TICKET_MAX_AMOUNT;
+}
+
+function leadHasBooking(lead: LeadRecord, bookingsByLeadId: Map<string, BookingRecord[]>): boolean {
+  if (lead.bookingIds.length > 0) return true;
+  return (bookingsByLeadId.get(lead.id)?.length ?? 0) > 0;
+}
+
+function leadHasLowTicketPurchase(
+  lead: LeadRecord,
+  bookingsByLeadId: Map<string, BookingRecord[]>,
+  transactionsByBookingId: Map<string, TransactionRecord[]>
+): boolean {
+  const bookingIds = new Set([
+    ...lead.bookingIds,
+    ...(bookingsByLeadId.get(lead.id) ?? []).map((b) => b.id),
+  ]);
+
+  for (const bookingId of bookingIds) {
+    const txs = transactionsByBookingId.get(bookingId) ?? [];
+    if (txs.some((t) => isLowTicketAmount(t.amount))) return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Main function
 // ---------------------------------------------------------------------------
@@ -98,7 +145,10 @@ export function calculateMetrics(
 
   const totalBookings = filteredBookings.length;
   const totalShows = filteredBookings.filter((b) => b.showedUp).length;
-  const totalCloses = filteredBookings.filter((b) => b.closed).length;
+  const closedIds = closedBookingIds(filteredTransactions);
+  const totalCloses = filteredBookings.filter((b) =>
+    isBookingClosed(b, closedIds)
+  ).length;
 
   // Cash collected is sourced from Transactions (actual payments recorded),
   // not the Bookings field, to avoid double-counting.
@@ -292,6 +342,8 @@ export function calculateRepStats(
     isInRange(parseDate(t.date), normalRange)
   );
 
+  const closedIds = closedBookingIds(filteredTransactions);
+
   return reps
     .map((rep) => {
       const callsSet = filteredBookings.filter(
@@ -307,7 +359,7 @@ export function calculateRepStats(
       ).length;
 
       const closedDeals = filteredBookings.filter(
-        (b) => b.closedBy === rep.name && b.closed
+        (b) => b.closedBy === rep.name && isBookingClosed(b, closedIds)
       ).length;
 
       const closeRate = safePercent(closedDeals, repShows);
@@ -338,4 +390,210 @@ export function calculateRepStats(
     })
     .filter((r) => r.callsSet > 0 || r.closedDeals > 0)
     .sort((a, b) => b.commission - a.commission);
+}
+
+// ---------------------------------------------------------------------------
+// Advanced funnel + objection metrics
+// ---------------------------------------------------------------------------
+
+export interface ObjectionBucket {
+  objection: string;
+  count: number;
+  percent: number;
+}
+
+export interface AdvancedMetrics {
+  // Core call metrics (mirrors dashboard basics)
+  showRate: number;
+  closeRate: number;
+  cashPerBookedCall: number;
+  totalBookings: number;
+  totalShows: number;
+  totalCloses: number;
+  totalCashCollected: number;
+
+  // Lead funnel
+  totalLeads: number;
+  qualifiedLeads: number;
+  unqualifiedLeads: number;
+  unknownQualificationLeads: number;
+  leadsThroughQualificationStep: number;
+  hasQualificationData: boolean;
+  qualifiedLeadPercent: number;
+  qualifiedToBookingRate: number;
+  qualifiedWithBooking: number;
+  /** All leads with Qualified? checked (denominator for booking rate) */
+  totalQualifiedLeads: number;
+  unqualifiedToLowTicketRate: number;
+  unqualifiedWithLowTicket: number;
+  leadToBookingRate: number;
+  leadsWithBooking: number;
+
+  // Free opt-in → full funnel (label "full" = quiz + free opt-in complete)
+  freeOptInLeads: number;
+  fullFunnelLeads: number;
+  freeTrainingToQuizCompletionRate: number;
+  hasQuizFunnelData: boolean;
+
+  // PCF objections
+  objectionBreakdown: ObjectionBucket[];
+  totalObjectionsRecorded: number;
+}
+
+export function calculateAdvancedMetrics(
+  leads: LeadRecord[],
+  bookings: BookingRecord[],
+  transactions: TransactionRecord[],
+  range: DateRange
+): AdvancedMetrics {
+  const empty: AdvancedMetrics = {
+    showRate: 0,
+    closeRate: 0,
+    cashPerBookedCall: 0,
+    totalBookings: 0,
+    totalShows: 0,
+    totalCloses: 0,
+    totalCashCollected: 0,
+    totalLeads: 0,
+    qualifiedLeads: 0,
+    unqualifiedLeads: 0,
+    unknownQualificationLeads: 0,
+    leadsThroughQualificationStep: 0,
+    hasQualificationData: false,
+    qualifiedLeadPercent: 0,
+    qualifiedToBookingRate: 0,
+    qualifiedWithBooking: 0,
+    totalQualifiedLeads: 0,
+    unqualifiedToLowTicketRate: 0,
+    unqualifiedWithLowTicket: 0,
+    leadToBookingRate: 0,
+    leadsWithBooking: 0,
+    freeOptInLeads: 0,
+    fullFunnelLeads: 0,
+    freeTrainingToQuizCompletionRate: 0,
+    hasQuizFunnelData: false,
+    objectionBreakdown: [],
+    totalObjectionsRecorded: 0,
+  };
+
+  const normalRange = normalizeRange(range);
+  if (!normalRange) return empty;
+
+  const core = calculateMetrics(bookings, transactions, range);
+
+  const filteredLeads = leads.filter((l) =>
+    isInRange(parseDate(l.dateAdded), normalRange)
+  );
+
+  const bookingsByLeadId = new Map<string, BookingRecord[]>();
+  for (const booking of bookings) {
+    if (!booking.leadId) continue;
+    const list = bookingsByLeadId.get(booking.leadId) ?? [];
+    list.push(booking);
+    bookingsByLeadId.set(booking.leadId, list);
+  }
+
+  const transactionsByBookingId = new Map<string, TransactionRecord[]>();
+  for (const tx of transactions) {
+    if (!tx.bookingId) continue;
+    const list = transactionsByBookingId.get(tx.bookingId) ?? [];
+    list.push(tx);
+    transactionsByBookingId.set(tx.bookingId, list);
+  }
+
+  const qualifiedLeadsList = filteredLeads.filter((l) => l.isQualifiedChecked);
+  const qualifiedLeads = qualifiedLeadsList.length;
+  const allQualifiedLeads = leads.filter((l) => l.isQualifiedChecked);
+  const totalQualifiedLeads = allQualifiedLeads.length;
+  const hasQualificationData = filteredLeads.length > 0;
+
+  const leadsThroughQualificationStep = filteredLeads.filter(
+    (l) => l.qualificationStepCompleted
+  );
+  const unknownQualificationLeads = filteredLeads.filter(
+    (l) => !l.qualificationStepCompleted
+  );
+
+  const leadsWithBooking = filteredLeads.filter((l) =>
+    leadHasBooking(l, bookingsByLeadId)
+  ).length;
+
+  const qualifiedWithBooking = allQualifiedLeads.filter((l) =>
+    leadHasBooking(l, bookingsByLeadId)
+  ).length;
+
+  // Unqualified for low ticket = any lead in range with Qualified? left unchecked (empty)
+  const unqualifiedForLowTicket = filteredLeads.filter(
+    (l) => !l.isQualifiedChecked
+  );
+  const unqualifiedWithLowTicket = unqualifiedForLowTicket.filter((l) =>
+    leadHasLowTicketPurchase(l, bookingsByLeadId, transactionsByBookingId)
+  ).length;
+
+  const freeOptInLeads = filteredLeads.filter((l) => l.freeOptIn);
+  const fullFunnelLeads = filteredLeads.filter((l) => l.isFullFunnel);
+  const hasQuizFunnelData = freeOptInLeads.length > 0;
+
+  const filteredBookings = bookings.filter((b) =>
+    isInRange(parseDate(b.startTime), normalRange)
+  );
+
+  const objectionCounts = new Map<string, number>();
+  for (const booking of filteredBookings) {
+    if (!booking.showedUp || !booking.objection.trim()) continue;
+    const key = booking.objection.trim();
+    objectionCounts.set(key, (objectionCounts.get(key) ?? 0) + 1);
+  }
+
+  const totalObjectionsRecorded = [...objectionCounts.values()].reduce(
+    (sum, n) => sum + n,
+    0
+  );
+
+  const objectionBreakdown: ObjectionBucket[] = [...objectionCounts.entries()]
+    .map(([objection, count]) => ({
+      objection,
+      count,
+      percent: safePercent(count, totalObjectionsRecorded),
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  return {
+    showRate: core.showRate,
+    closeRate: core.closeRate,
+    cashPerBookedCall: core.cashPerBookedCall,
+    totalBookings: core.totalBookings,
+    totalShows: core.totalShows,
+    totalCloses: core.totalCloses,
+    totalCashCollected: core.totalCashCollected,
+    totalLeads: filteredLeads.length,
+    qualifiedLeads,
+    unknownQualificationLeads: unknownQualificationLeads.length,
+    leadsThroughQualificationStep: leadsThroughQualificationStep.length,
+    hasQualificationData,
+    qualifiedLeadPercent: safePercent(qualifiedLeads, filteredLeads.length),
+    qualifiedToBookingRate: safePercent(
+      qualifiedWithBooking,
+      totalQualifiedLeads
+    ),
+    qualifiedWithBooking,
+    totalQualifiedLeads,
+    unqualifiedToLowTicketRate: safePercent(
+      unqualifiedWithLowTicket,
+      unqualifiedForLowTicket.length
+    ),
+    unqualifiedWithLowTicket,
+    unqualifiedLeads: unqualifiedForLowTicket.length,
+    leadToBookingRate: safePercent(leadsWithBooking, filteredLeads.length),
+    leadsWithBooking,
+    freeOptInLeads: freeOptInLeads.length,
+    fullFunnelLeads: fullFunnelLeads.length,
+    freeTrainingToQuizCompletionRate: safePercent(
+      fullFunnelLeads.length,
+      freeOptInLeads.length
+    ),
+    hasQuizFunnelData,
+    objectionBreakdown,
+    totalObjectionsRecorded,
+  };
 }

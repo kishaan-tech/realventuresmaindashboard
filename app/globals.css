@@ -179,3 +179,4 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 .metric-card[data-accent="show"] { --accent: var(--accent-show); }
 .metric-card[data-accent="close"] { --accent: var(--accent-close); }
 .metric-card[data-accent="efficiency"] { --accent: var(--accent-efficiency); }
+.metric-card[data-accent="funnel"] { --accent: var(--accent-active); }

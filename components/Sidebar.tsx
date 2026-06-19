@@ -13,6 +13,7 @@ import {
   Settings,
   AlertTriangle,
   BadgeDollarSign,
+  LineChart,
 } from "lucide-react";
 
 interface NavItem {
@@ -81,8 +82,9 @@ export default function Sidebar() {
     { label: "Bookings",      icon: CalendarDays,     href: "/bookings"     },
     { label: "Transactions",  icon: CreditCard,       href: "/transactions" },
     { label: "Leads",         icon: Target,           href: "/leads"        },
-    { label: "Performance",   icon: TrendingUp,       href: "/performance"  },
-    { label: "Commissions",   icon: BadgeDollarSign,  href: "/commissions"  },
+    { label: "Performance",      icon: TrendingUp,       href: "/performance"      },
+    { label: "Advanced Metrics", icon: LineChart,        href: "/advanced-metrics" },
+    { label: "Commissions",      icon: BadgeDollarSign,  href: "/commissions"      },
     { label: "Overdue PCFs",  icon: AlertTriangle,    href: "/overdue-pcfs", badge: overdueCount },
   ];
 

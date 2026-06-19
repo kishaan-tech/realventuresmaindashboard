@@ -1,4 +1,9 @@
 import Airtable, { FieldSet, Record, Records } from "airtable";
+import {
+  QUALIFICATION_STEP_FIELD_CANDIDATES,
+  FULL_FUNNEL_SOURCE,
+  FREE_OPT_IN_SOURCE_VALUES,
+} from "./metrics-config";
 
 const base = new Airtable({
   apiKey: process.env.AIRTABLE_API_KEY,
@@ -16,12 +21,20 @@ async function fetchAllRecords(
     .all();
 }
 
+async function fetchAllRecordsUnfiltered(
+  tableName: string
+): Promise<Records<FieldSet>> {
+  return base(tableName).select({ pageSize: 100 }).all();
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 export interface BookingRecord {
   id: string;
+  /** First linked Lead record ID */
+  leadId: string | null;
   leadName: string;
   startTime: string | null;
   status: string;
@@ -32,6 +45,8 @@ export interface BookingRecord {
   closed: boolean;
   cashCollected: number;
   formLink: string | null;
+  /** Closing objection captured on the PCF */
+  objection: string;
 }
 
 export interface TransactionRecord {
@@ -58,6 +73,8 @@ export interface SalesRepRecord {
   closePercent: number;
 }
 
+export type LeadQualification = "qualified" | "unqualified" | "unknown";
+
 export interface LeadRecord {
   id: string;
   name: string;
@@ -66,6 +83,16 @@ export interface LeadRecord {
   source: string;
   setBy: string;
   dateAdded: string | null;
+  bookingIds: string[];
+  qualification: LeadQualification;
+  /** Qualified? checkbox is checked */
+  isQualifiedChecked: boolean;
+  /** True when the lead completed the qualification step */
+  qualificationStepCompleted: boolean;
+  /** Completed the free opt-in step (from Source) */
+  freeOptIn: boolean;
+  /** Source is "full" — completed free opt-in and quiz */
+  isFullFunnel: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -92,6 +119,92 @@ function resolveLinked(
   return "";
 }
 
+function firstLinkedId(field: unknown): string | null {
+  if (Array.isArray(field) && typeof field[0] === "string") return field[0];
+  if (typeof field === "string") return field;
+  return null;
+}
+
+function linkedIds(field: unknown): string[] {
+  if (!Array.isArray(field)) return [];
+  return field.filter((id): id is string => typeof id === "string");
+}
+
+function parseLeadQualification(fields: FieldSet): LeadQualification {
+  if (typeof fields["Qualified?"] === "boolean") {
+    return fields["Qualified?"] ? "qualified" : "unqualified";
+  }
+
+  for (const key of ["Qualification", "Lead Status"] as const) {
+    const raw = fields[key];
+    if (typeof raw !== "string" || !raw.trim()) continue;
+    const lower = raw.toLowerCase();
+    if (lower.includes("unqualified") || lower.includes("not qualified")) {
+      return "unqualified";
+    }
+    if (lower.includes("qualified")) return "qualified";
+  }
+
+  return "unknown";
+}
+
+function parseCheckboxOrSelect(
+  fields: FieldSet,
+  candidates: readonly string[],
+  positivePatterns: string[] = ["yes", "true", "complete", "completed", "started", "enrolled"]
+): boolean {
+  for (const key of candidates) {
+    const val = fields[key];
+    if (typeof val === "boolean") return val;
+    if (typeof val === "string" && val.trim()) {
+      const lower = val.toLowerCase();
+      if (lower === "no" || lower.includes("not started") || lower.includes("not completed")) {
+        return false;
+      }
+      if (positivePatterns.some((p) => lower.includes(p))) return true;
+      return true;
+    }
+  }
+  return false;
+}
+
+function parseQualificationStepCompleted(
+  fields: FieldSet,
+  source: string,
+  isQualifiedChecked: boolean
+): boolean {
+  if (isQualifiedChecked || fields["Qualified?"] === false) return true;
+  if (isFreeOptInSource(source)) return true;
+
+  if (
+    parseCheckboxOrSelect(fields, QUALIFICATION_STEP_FIELD_CANDIDATES, [
+      "yes",
+      "true",
+      "complete",
+      "completed",
+    ])
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function normalizeSource(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function isFullFunnelSource(source: string): boolean {
+  return normalizeSource(source) === FULL_FUNNEL_SOURCE;
+}
+
+function isFreeOptInSource(source: string): boolean {
+  const normalized = normalizeSource(source);
+  if (!normalized) return false;
+  return FREE_OPT_IN_SOURCE_VALUES.some(
+    (pattern) => normalized === pattern || normalized.includes(pattern)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Bookings
 // ---------------------------------------------------------------------------
@@ -110,6 +223,7 @@ export async function fetchBookings(): Promise<BookingRecord[]> {
       "Closed?",
       "Cash Collected",
       "Form Link",
+      "Objection",
     ]),
     // Only need the display-name field from each lookup table
     fetchAllRecords("Leads",      ["Lead Name"]),
@@ -131,6 +245,7 @@ export async function fetchBookings(): Promise<BookingRecord[]> {
 
   return bookingRecords.map((r: Record<FieldSet>) => ({
     id: r.id,
+    leadId:    firstLinkedId(r.fields["Lead Name"]),
     leadName:  resolveLinked(r.fields["Lead Name"], leadNameById),
     startTime: (r.fields["Start Time"] as string) ?? null,
     status:    (r.fields["Status"] as string) ?? "",
@@ -140,6 +255,7 @@ export async function fetchBookings(): Promise<BookingRecord[]> {
     closed:    Boolean(r.fields["Closed?"]),
     cashCollected: (r.fields["Cash Collected"] as number) ?? 0,
     formLink:  (r.fields["Form Link"] as string) ?? null,
+    objection: (r.fields["Objection"] as string) ?? "",
   }));
 }
 
@@ -218,14 +334,7 @@ export async function fetchSalesReps(): Promise<SalesRepRecord[]> {
 
 export async function fetchLeads(): Promise<LeadRecord[]> {
   const [leadRecords, repRecords] = await Promise.all([
-    fetchAllRecords("Leads", [
-      "Lead Name",
-      "Email",
-      "Phone",
-      "Source",
-      "Set By",
-      "Date Added",
-    ]),
+    fetchAllRecordsUnfiltered("Leads"),
     fetchAllRecords("Sales Reps", ["Rep Name"]),
   ]);
 
@@ -235,13 +344,29 @@ export async function fetchLeads(): Promise<LeadRecord[]> {
     if (name) repNameById.set(r.id, name);
   }
 
-  return leadRecords.map((r: Record<FieldSet>) => ({
-    id: r.id,
-    name:      (r.fields["Lead Name"] as string) ?? "",
-    email:     (r.fields["Email"] as string) ?? "",
-    phone:     (r.fields["Phone"] as string) ?? "",
-    source:    (r.fields["Source"] as string) ?? "",
-    setBy:     resolveLinked(r.fields["Set By"], repNameById),
-    dateAdded: (r.fields["Date Added"] as string) ?? null,
-  }));
+  return leadRecords.map((r: Record<FieldSet>) => {
+    const qualification = parseLeadQualification(r.fields);
+    const source = ((r.fields["Source"] as string) ?? "").trim();
+    const isQualifiedChecked = r.fields["Qualified?"] === true;
+
+    return {
+      id: r.id,
+      name:      (r.fields["Lead Name"] as string) ?? "",
+      email:     (r.fields["Email"] as string) ?? "",
+      phone:     (r.fields["Phone"] as string) ?? "",
+      source,
+      setBy:     resolveLinked(r.fields["Set By"], repNameById),
+      dateAdded: (r.fields["Date Added"] as string) ?? null,
+      bookingIds: linkedIds(r.fields["Bookings"]),
+      qualification,
+      isQualifiedChecked,
+      qualificationStepCompleted: parseQualificationStepCompleted(
+        r.fields,
+        source,
+        isQualifiedChecked
+      ),
+      freeOptIn: isFreeOptInSource(source),
+      isFullFunnel: isFullFunnelSource(source),
+    };
+  });
 }
